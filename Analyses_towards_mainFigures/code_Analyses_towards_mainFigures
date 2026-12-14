@@ -537,7 +537,7 @@ Long_ASV_table_meta_relative <- Viroflay_only_all_locations_noWind %>%
   psmelt() # Melt to long format
 Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
 #add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
-overlap <- read.table("UU_RZ_Bejo_enriched_in_min2.txt", header = TRUE)
+overlap <- read.table("UU_L2_L3_enriched_in_min2.txt", header = TRUE)
 Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
 #replace <NA> with Other
 Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
