@@ -37,7 +37,6 @@ qiime dada2 denoise-paired \
   --p-n-threads 16 \
   --o-denoising-stats GOO4339_denoiseSTATS \
   --verbose
-
 ###
 #run 2 (GOO4515)
 ###
