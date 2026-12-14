@@ -1,0 +1,408 @@
+#All raw data processed with qiime2-2019.7
+#
+#DADA2 for 2 separate runs, then proceed with full analysis based on Metadata_Spinach_lab_2019.txt and produced .biom file
+###
+#run1 (GOO4339)
+###
+qiime tools import \
+  --type 'SampleData[PairedEndSequencesWithQuality]' \
+  --input-path fastqs \
+  --input-format CasavaOneEightSingleLanePerSampleDirFmt \
+  --output-path GOO4339_demux.qza
+#summarize
+qiime demux summarize \
+  --i-data GOO4339_demux.qza \
+  --o-visualization GOO4339_demux
+#cut off primers
+qiime cutadapt trim-paired \
+  --i-demultiplexed-sequences GOO4339_demux.qza \
+  --p-cores 6 \
+  --p-front-f CCTACGGGNGGCWGCAG \
+  --p-front-r GACTACHVGGGTATCTAATCC \
+  --p-discard-untrimmed \
+  --o-trimmed-sequences GOO4339_demux_trimmed.qza \
+  --verbose
+qiime demux summarize \
+  --i-data GOO4339_demux_trimmed.qza \
+  --o-visualization GOO4339_demux_trimmed
+#suitable trunc lengths, fw: 269	rv: 201
+qiime dada2 denoise-paired \
+  --i-demultiplexed-seqs GOO4339_demux_trimmed.qza \
+  --o-table GOO4339_feature_table \
+  --o-representative-sequences GOO4339_rep_seqs \
+  --p-trunc-len-f 269 \
+  --p-trunc-len-r 201 \
+  --p-max-ee-f 3 \
+  --p-max-ee-r 3 \
+  --p-n-threads 16 \
+  --o-denoising-stats GOO4339_denoiseSTATS \
+  --verbose
+
+###
+#run 2 (GOO4515)
+###
+qiime tools import \
+  --type 'SampleData[PairedEndSequencesWithQuality]' \
+  --input-path fastqs \
+  --input-format CasavaOneEightSingleLanePerSampleDirFmt \
+  --output-path GOO4515_demux.qza
+#summarize
+qiime demux summarize \
+  --i-data GOO4515_demux.qza \
+  --o-visualization GOO4515_demux
+#cut off primers
+qiime cutadapt trim-paired \
+  --i-demultiplexed-sequences GOO4515_demux.qza \
+  --p-cores 6 \
+  --p-front-f CCTACGGGNGGCWGCAG \
+  --p-front-r GACTACHVGGGTATCTAATCC \
+  --p-discard-untrimmed \
+  --o-trimmed-sequences GOO4515_demux_trimmed.qza \
+  --verbose
+qiime demux summarize \
+  --i-data GOO4515_demux_trimmed.qza \
+  --o-visualization GOO4515_demux_trimmed
+#suitable trunc lengths, fw: 269	rv: 201
+qiime dada2 denoise-paired \
+  --i-demultiplexed-seqs GOO4515_demux_trimmed.qza \
+  --o-table GOO4515_feature_table \
+  --o-representative-sequences GOO4515_rep_seqs \
+  --p-trunc-len-f 269 \
+  --p-trunc-len-r 201 \
+  --p-max-ee-f 3 \
+  --p-max-ee-r 3 \
+  --p-n-threads 16 \
+  --o-denoising-stats GOO4515_denoiseSTATS \
+  --verbose
+###
+#Merge runs
+###
+#merge ASV tables and rep-seqs
+qiime feature-table merge \
+  --i-tables GOO4339_feature_table.qza \
+  --i-tables GOO4515_feature_table.qza \
+  --o-merged-table Spinach_lab_2019_all_feature_table
+#
+#merge all rep-seqs files
+qiime feature-table merge-seqs \
+  --i-data GOO4339_rep_seqs.qza \
+  --i-data GOO4515_rep_seqs.qza \
+  --o-merged-data Spinach_lab_2019_all_rep_seqs
+#
+###assign taxonomies
+qiime feature-classifier classify-consensus-vsearch \
+  --i-query Spinach_lab_2019_all_rep_seqs.qza \
+  --i-reference-reads 99_otus_16S_V3V4.qza \
+  --i-reference-taxonomy ref-taxonomy.qza \
+  --p-threads 8 \
+  --o-classification Spinach_lab_2019_all_rep_seqs_assigned_taxonomy
+#filter out Plant reads and unassigned
+# filter out D_4__Mitochondria,D_2__Chloroplast,Unassigned
+qiime taxa filter-table \
+  --i-table Spinach_lab_2019_all_feature_table.qza \
+  --i-taxonomy Spinach_lab_2019_all_rep_seqs_assigned_taxonomy.qza \
+  --p-exclude D_4__Mitochondria,D_2__Chloroplast,Unassigned \
+  --o-filtered-table Spinach_lab_2019_all_feature_table_NoNonsense
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data Spinach_lab_2019_all_rep_seqs.qza \
+  --i-table  Spinach_lab_2019_all_feature_table_NoNonsense.qza \
+  --o-filtered-data Spinach_lab_2019_all_rep_seqs_NoNonsense
+#export biom for checking ranked cumulative abundances if ASVs in Excel
+qiime tools export \
+  --input-path Spinach_lab_2019_all_feature_table_NoNonsense.qza \
+  --output-path Spinach_lab_2019_all_feature_table_NoNonsense
+biom convert -i feature-table.biom \
+  -o Spinach_lab_2019_all_feature_table_NoNonsense.txt --to-tsv
+#####################################
+#made excel file 'Spinach_lab_2019_all_feature_table_NoNonsense_cumulative_abundances'
+#then made cumulative abundance chart, determined 1% lowest abundance ASVs (lowest abundance ASVs that summed to 1%) --> keeping 99% of reads
+#####################################
+###
+#2611/9313 ASVs are in top 99% of ASVs, minimum total count per ASV for top 99% is 108
+#(107 reads contains 5 ASVs that should belong to top 99%, but will be filtered out based on minimum read = 108)
+#filter table based on minfreq = 108 and minsample = 5
+qiime feature-table filter-features \
+  --i-table Spinach_lab_2019_all_feature_table_NoNonsense.qza \
+  --p-min-frequency 108 \
+  --p-min-samples 5 \
+  --o-filtered-table Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV
+#filter out samples with less than 5000 reads
+qiime feature-table filter-samples  \
+  --i-table Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV.qza \
+  --m-metadata-file Metadata_Spinach_lab_2019.txt \
+  --p-where "Remove='No'" \
+  --p-min-frequency 5000 \
+  --o-filtered-table Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample
+#reassign taxonomies to ASVs present in Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data Spinach_lab_2019_all_rep_seqs.qza \
+  --i-table  Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza \
+  --o-filtered-data Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample
+#
+#make tree based on repseqs
+qiime phylogeny align-to-tree-mafft-fasttree \
+  --i-sequences Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza \
+  --output-dir Tree_Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample
+qiime tools export \
+  --input-path Tree_Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample/rooted_tree.qza \
+  --output-path rooted_tree_Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.nwk
+#
+qiime feature-classifier classify-consensus-vsearch \
+  --i-query Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza \
+  --i-reference-reads 99_otus_16S_V3V4.qza \
+  --i-reference-taxonomy ref-taxonomy.qza \
+  --p-threads 8 \
+  --o-classification Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample_assigned_taxonomy
+#export biom and taxonomies for import in R:phyloseq
+qiime tools export \
+  --input-path Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza \
+  --output-path Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample
+biom convert -i feature-table.biom \
+  -o Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.txt --to-tsv
+qiime tools export \
+  --input-path Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample.qza \
+  --output-path Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample
+qiime tools export \
+  --input-path Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample_assigned_taxonomy.qza \
+  --output-path Spinach_lab_2019_all_rep_seqs_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample_assigned_taxonomy
+#merge feature table and taxonomy in excel, put in txt file, then convert to biom
+biom convert -i Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample_withTax.txt \
+  -o Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min108CountPerASV_min5000PerSample_withTax.biom \
+  --to-hdf5 --table-type="OTU table" --process-obs-metadata taxonomy
+#####
+###
+#spinach field data, Warmenhuizen
+#sequenced together with samples from an experiment with Arabidopsis
+#final tables relevant for Warmenhuizen field experiment subsetted from combined data
+###
+qiime tools import \
+  --type 'SampleData[PairedEndSequencesWithQuality]' \
+  --input-path fastqs \
+  --input-format CasavaOneEightSingleLanePerSampleDirFmt \
+  --output-path Spinach_field_2019.qza
+#summarize
+qiime demux summarize \
+  --i-data Spinach_field_2019.qza \
+  --o-visualization Spinach_field_2019
+#cut off primers
+qiime cutadapt trim-paired \
+  --i-demultiplexed-sequences Spinach_field_2019.qza \
+  --p-cores 8 \
+  --p-front-f CCTACGGGNGGCWGCAG \
+  --p-front-r GACTACHVGGGTATCTAATCC \
+  --p-discard-untrimmed \
+  --o-trimmed-sequences Spinach_field_2019_trimmed.qza \
+  --verbose
+qiime demux summarize \
+  --i-data Spinach_field_2019_trimmed.qza \
+  --o-visualization Spinach_field_2019_trimmed
+#suitable trunc lengths, fw: 271	rv: 201
+qiime dada2 denoise-paired \
+  --i-demultiplexed-seqs Spinach_field_2019_trimmed.qza \
+  --o-table Spinach_field_2019_trimmed_feature_table \
+  --o-representative-sequences Spinach_field_2019_trimmed_rep_seqs \
+  --p-trunc-len-f 271 \
+  --p-trunc-len-r 201 \
+  --p-max-ee-f 2 \
+  --p-max-ee-r 2 \
+  --p-n-threads 10 \
+  --o-denoising-stats Spinach_field_2019_trimmed_denoiseStats \
+  --verbose
+#merge both datasets
+#merge tables and rep-seqs
+qiime feature-table merge \
+  --i-tables Spinach_field_2019_trimmed_feature_table.qza \
+  --i-tables GnotoHpa_Experiment_trimmed_feature_table.qza \
+  --o-merged-table Arabidopsis_and_Spinach_feature_table.qza
+#
+#merge all rep-seqs files
+qiime feature-table merge-seqs \
+  --i-data Spinach_field_2019_trimmed_rep_seqs.qza \
+  --i-data GnotoHpa_Experiment_trimmed_rep_seqs.qza \
+  --o-merged-data Arabidopsis_and_Spinach_rep_seqs
+#
+qiime feature-classifier classify-consensus-vsearch \
+  --i-query Arabidopsis_and_Spinach_rep_seqs.qza \
+  --i-reference-reads 99_otus_16S_V3V4.qza \
+  --i-reference-taxonomy ref-taxonomy.qza \
+  --p-threads 8 \
+  --o-classification Arabidopsis_and_Spinach_rep_seqs_assigned_taxonomy
+#filter out Plant reads and unassigned
+# filter out D_4__Mitochondria,D_2__Chloroplast,Unassigned
+qiime taxa filter-table \
+  --i-table Arabidopsis_and_Spinach_feature_table.qza \
+  --i-taxonomy Arabidopsis_and_Spinach_rep_seqs_assigned_taxonomy.qza \
+  --p-exclude D_4__Mitochondria,D_2__Chloroplast,Unassigned \
+  --o-filtered-table Arabidopsis_and_Spinach_feature_table_NoNonsense
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data Arabidopsis_and_Spinach_rep_seqs.qza \
+  --i-table  Arabidopsis_and_Spinach_feature_table_NoNonsense.qza \
+  --o-filtered-data Arabidopsis_and_Spinach_rep_seqs_NoNonsense
+###
+#split Arabidopsis and spinach field data
+qiime feature-table filter-samples  \
+  --i-table Arabidopsis_and_Spinach_feature_table_NoNonsense.qza \
+  --m-metadata-file Arabidopsis_and_Spinach_metadata.txt \
+  --p-where "Plant='Spinach'" \
+  --o-filtered-table Spinach_feature_table_NoNonsense
+#export biom for checking ranked cumulative abundances of ASVs in Excel
+qiime tools export \
+  --input-path Spinach_feature_table_NoNonsense.qza \
+  --output-path Spinach_feature_table_NoNonsense
+biom convert -i feature-table.biom \
+  -o Spinach_feature_table_NoNonsense.txt --to-tsv
+#very high number of ASVs detected, minimum 130 reads/ASV = 90% of data
+#filter table based on minfreq = 130 and minsample = 3 (minimum sample group size = 5)
+qiime feature-table filter-features \
+  --i-table Spinach_feature_table_NoNonsense.qza \
+  --p-min-frequency 130 \
+  --p-min-samples 3 \
+  --o-filtered-table Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV
+#filter out samples with fewer than 5000 reads
+qiime feature-table filter-samples  \
+  --i-table Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV.qza \
+  --m-metadata-file Arabidopsis_and_Spinach_metadata.txt \
+  --p-min-frequency 5000 \
+  --o-filtered-table Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample
+#reassign taxonomies to ASVs present in Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min110CountPerASV_min5000PerSample.qza
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data Arabidopsis_and_Spinach_rep_seqs_NoNonsense.qza \
+  --i-table  Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample.qza \
+  --o-filtered-data Spinach_rep_seqs_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample
+#
+#build tree
+qiime phylogeny align-to-tree-mafft-fasttree \
+  --i-sequences Spinach_rep_seqs_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample.qza \
+  --output-dir Tree_Spinach_rep_seqs_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample
+qiime tools export \
+  --input-path Tree_Spinach_rep_seqs_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample/rooted_tree.qza \
+  --output-path Tree_Spinach_rep_seqs_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample
+#
+qiime feature-classifier classify-consensus-vsearch \
+  --i-query Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample.qza \
+  --i-reference-reads 99_otus_16S_V3V4.qza \
+  --i-reference-taxonomy ref-taxonomy.qza \
+  --p-threads 8 \
+  --o-classification Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample_assigned_taxonomy
+#export biom and taxonomies for import in R:phyloseq
+qiime tools export \
+  --input-path Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample.qza \
+  --output-path Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample
+biom convert -i feature-table.biom \
+  -o Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample.txt --to-tsv
+qiime tools export \
+  --input-path Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample.qza \
+  --output-path Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample
+qiime tools export \
+  --input-path Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample_assigned_taxonomy.qza \
+  --output-path Arabidopsis_and_Spinach_rep_seqs_NoNonsense_min3Sample_min110CountPerASV_min5000PerSample_assigned_taxonomy
+#merge feature table and taxonomy in excel, put in txt file, copy file to R folder on server, then convert to biom
+biom convert -i Spinach_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample_inclTax.txt \
+  -o Warmenhuizen_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample_inclTax.biom \
+  --to-hdf5 --table-type="OTU table" --process-obs-metadata taxonomy
+###
+#!#Towards further analyses, samples V-Y-I-10 and V-Y-I-15, as present in Warmenhuizen_feature_table_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample_inclTax.biom, were filtered out, as they were outliers that fully dominated PCoA (Bray-Curtis) PC1 and PC2
+###
+#####
+###
+#spinach field data, Andijk
+qiime tools import \
+  --type 'SampleData[PairedEndSequencesWithQuality]' \
+  --input-path fastqs \
+  --input-format CasavaOneEightSingleLanePerSampleDirFmt \
+  --output-path PV2020_Field_16S.qza
+#cut off primers
+qiime cutadapt trim-paired \
+  --i-demultiplexed-sequences PV2020_Field_16S.qza \
+  --p-cores 6 \
+  --p-front-f CCTACGGGNGGCWGCAG \
+  --p-front-r GACTACHVGGGTATCTAATCC \
+  --p-discard-untrimmed \
+  --o-trimmed-sequences PV2020_Field_16S_trimmed.qza \
+  --verbose
+qiime demux summarize \
+  --i-data PV2020_Field_16S_trimmed.qza \
+  --o-visualization PV2020_Field_16S_trimmed
+#qualities look great, try dada2 without truncating
+qiime dada2 denoise-paired \
+  --i-demultiplexed-seqs PV2020_Field_16S_trimmed.qza \
+  --o-table PV2020_Field_16S_trimmed_trimmed_feature_table \
+  --o-representative-sequences PV2020_Field_16S_trimmed_rep_seqs \
+  --p-trunc-len-f 0 \
+  --p-trunc-len-r 0 \
+  --p-max-ee-f 2 \
+  --p-max-ee-r 2 \
+  --p-n-threads 8 \
+  --o-denoising-stats PV2020_Field_16S_trimmed_denoiseStats \
+  --verbose
+#
+qiime feature-classifier classify-consensus-vsearch \
+  --i-query PV2020_Field_16S_trimmed_rep_seqs.qza \
+  --i-reference-reads 99_otus_16S_V3V4.qza \
+  --i-reference-taxonomy ref-taxonomy.qza \
+  --p-threads 8 \
+  --o-classification PV2020_Field_16S_trimmed_rep_seqs_assigned_taxonomy
+#filter out Plant reads and unassigned
+# filter out D_4__Mitochondria,D_2__Chloroplast,Unassigned
+qiime taxa filter-table \
+  --i-table PV2020_Field_16S_trimmed_trimmed_feature_table.qza \
+  --i-taxonomy PV2020_Field_16S_trimmed_rep_seqs_assigned_taxonomy.qza \
+  --p-exclude D_4__Mitochondria,D_2__Chloroplast,Unassigned \
+  --o-filtered-table PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data PV2020_Field_16S_trimmed_rep_seqs.qza \
+  --i-table  PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense.qza \
+  --o-filtered-data PV2020_Field_16S_trimmed_rep_seqs_NoNonsense
+#tabulate feature sequences
+#export biom for checking ranked cumulative abundances if ASVs in Excel
+qiime tools export \
+  --input-path PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense.qza \
+  --output-path PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense
+cd PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense
+biom convert -i feature-table.biom \
+  -o PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense.txt --to-tsv
+cd ..
+#very high number of ASVs detected, minimum 100 reads/ASV = ~95% of data
+#filter table based on minfreq = 130 and minsample = 6 (minimum sample group size = 13)
+qiime feature-table filter-features \
+  --i-table PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense.qza \
+  --p-min-frequency 100 \
+  --p-min-samples 6 \
+  --o-filtered-table PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV
+#reassign taxonomies to ASVs present in Spinach_lab_2019_all_feature_table_repaired_NoNonsense_min5Sample_min110CountPerASV_min5000PerSample.qza
+#filter repseqs based on feature table
+qiime feature-table filter-seqs \
+  --i-data PV2020_Field_16S_trimmed_rep_seqs_NoNonsense.qza \
+  --i-table  PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV.qza \
+  --o-filtered-data PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV
+#build tree
+qiime phylogeny align-to-tree-mafft-fasttree \
+  --i-sequences PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV.qza \
+  --output-dir Tree_PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV
+qiime tools export \
+  --input-path Tree_PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV/rooted_tree.qza \
+  --output-path Rooted_Tree_PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV
+###export relevant files for R:phyloseq and merge asvtable and taxonomies in excel  
+qiime tools export \
+  --input-path PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV.qza \
+  --output-path PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV
+biom convert -i feature-table.biom \
+  -o PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV.txt --to-tsv
+qiime tools export \
+  --input-path PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV.qza \
+  --output-path PV2020_Field_16S_trimmed_rep_seqs_NoNonsense_min6Sample_min100CountPerASV
+qiime tools export \
+  --input-path PV2020_Field_16S_trimmed_rep_seqs_assigned_taxonomy.qza \
+  --output-path PV2020_Field_16S_trimmed_rep_seqs_assigned_taxonomy
+#merge feature table and taxonomy in excel, put in txt file, copy file to R folder on server, then convert to biom
+biom convert -i PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV_w_tax.txt \
+  -o PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV_w_tax.biom \
+  --to-hdf5 --table-type="OTU table" --process-obs-metadata taxonomy
+###
+#!#Towards further analyses, sample L-V-I-11, as present in PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV_w_tax.biom, was filtered out, as it fully dominated PCoA (Bray-Curtis) PC1 and PC2
+###
