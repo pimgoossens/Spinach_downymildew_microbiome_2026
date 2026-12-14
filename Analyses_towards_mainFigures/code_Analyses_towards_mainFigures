@@ -1,0 +1,941 @@
+####
+#Analyses towards main Figures manuscript about Pe-associated microbiomes
+#####
+###
+#Fig.1
+###
+#####
+library(ggplot2) #3.4.0
+library(ggpubr) #0.5.0
+library(phyloseq) #1.42.0
+library(vegan) #2.6.4
+library(dplyr) #1.0.10
+library(pairwiseAdonis) #0.4
+theme_set(theme_bw())
+###
+#Nature colors, pulled from nature art guide pdf, color names (e.g. #olive2) only reflect their position in the chart by nature, not their actual names)
+#use e.g. ' "Curtobacterium" = "#DBD65B", ' to fix a color to a taxon
+c39 <- c(
+  "#DBD65B", #olive2, Curtobacterium
+  "#95C36E", #green2, Stenotrophomonas
+  "#8CCCCE", #teal2, Pantoea
+  "#91C4E9", #blue2, Sphingobium
+  "#CCA0CA", #purple2, Paenarthrobacter
+  "#EA9A9C", #red2, Pseudomonas
+  "#FBB875", #orange2, Rhodococcus
+  "#F4D77E", #yellow2, Brevundimonas
+  "#D8B498", #skintone2, Microbacterium
+  "#919A15", #olive4, Enterobacteriaceae, Enterobacter
+  "#3D892E", #green4, Sphingomonas
+  "#009099", #teal4, Achromobacter
+  "#0068A9", #blue4, Erwinia
+  "#9D4588", #purple4, Microbacteriaceae
+  "#C23637", #red4, Rhizobium
+  "#EA6302", #orange4, Pedobacter
+  "#C69528", #yellow4, Delftia
+  "#885F4D", #skintone4, Acinetobacter
+  "#2F3D17", #olive6, uncultured
+  "#1E662A", #green5, Luteibacter
+  "#005D6E", #teal5, Frankiales
+  "#002752", #blue6, 
+  "#6E2769", #purple5, 
+  "#912321", #red5, Venn
+  "#AE450B", #orange5, CL500-29_marine_group
+  "#926D17", #yellow5, Erythrobacteriaceae
+  "#684639", #skintone5, Marmoricola
+  "#D95D5B", #red3, Venn
+  "#F8C9C6", #red1, Venn
+  "#FFEBEF", #redMinimal, Venn
+  "#00BFC4", #turqoise-ish, Noviherbaspirillum
+  "#F1EFA9", #olive1, 
+  "#D3E4BE", #green1, Nocardioides
+  "#C5E3EA", #teal1, Oxalobactereaceae
+  "#C1E3FA", #blue1, Exiguobacterium
+  "#E8D1E6", #purple1, Massilia
+  "#FDDBB4", #orange1, Blastococcus
+  "#FFEFBB", #yellow1, Pseudarthrobacter 
+  "#F7E2D1" #skintone1, 
+)
+c39 <- c(
+  "Curtobacterium" = "#DBD65B", #olive2, Curtobacterium
+  "Stenotrophomonas" = "#95C36E", #green2, Stenotrophomonas
+  "Pantoea" = "#8CCCCE", #teal2, Pantoea
+  "Sphingobium", "#91C4E9", #blue2, Sphingobium
+  "Paenarthrobacter" = "#CCA0CA", #purple2, Paenarthrobacter
+  "Pseudomonas" = "#EA9A9C", #red2, Pseudomonas
+  "Rhodococcus" = "#FBB875", #orange2, Rhodococcus
+  "Brevundimonas" = "#F4D77E", #yellow2, Brevundimonas
+  "Microbacterium" = "#D8B498", #skintone2, Microbacterium
+  "Enterobacteriaceae" = "#919A15", #olive4, Enterobacteriaceae, Enterobacter
+  "Sphingomonas" = "#3D892E", #green4, Sphingomonas
+  "Achromobacter" = "#009099", #teal4, Achromobacter
+  "Erwinia" = "#0068A9", #blue4, Erwinia
+  "Microbacteriaceae" = "#9D4588", #purple4, Microbacteriaceae
+  "Rhizobium" = "#C23637", #red4, Rhizobium
+  "Pedobacter" = "#EA6302", #orange4, Pedobacter
+  "Delftia" = "#C69528", #yellow4, Delftia
+  "Acinetobacter" = "#885F4D", #skintone4, Acinetobacter
+  "uncultured" = "#2F3D17", #olive6, uncultured
+  "Luteibacter" = "#1E662A", #green5, Luteibacter
+  "Frankiales" = "#005D6E", #teal5, Frankiales
+  "#002752", #blue6, 
+  "#6E2769", #purple5, 
+  "#912321", #red5, Venn
+  "CL500-29_marine_group" = "#AE450B", #orange5, CL500-29_marine_group
+  "Erythrobacteriaceae" = "#926D17", #yellow5, Erythrobacteriaceae
+  "Marmoricola" = "#684639", #skintone5, Marmoricola
+  "#D95D5B", #red3, Venn
+  "#F8C9C6", #red1, Venn
+  "#FFEBEF", #redMinimal, Venn
+  "Noviherbaspirillum" = "#00BFC4", #turqoise-ish, Noviherbaspirillum
+  "Novosphingobium" = "#F1EFA9", #olive1, 
+  "Nocardioides" = "#D3E4BE", #green1, Nocardioides
+  "Oxalobactereaceae" = "#C5E3EA", #teal1, Oxalobactereaceae
+  "Exiguobacterium" = "#C1E3FA", #blue1, Exiguobacterium
+  "Massilia" = "#E8D1E6", #purple1, Massilia
+  "Blastococcus" = "#FDDBB4", #orange1, Blastococcus
+  "Pseudarthrobacter" = "#FFEFBB", #yellow1, Pseudarthrobacter 
+  "#F7E2D1" #skintone1, 
+)
+#
+c39_alt1 <- c(
+  "Curtobacterium" = "#DBD65B", #olive2, Curtobacterium
+  "Stenotrophomonas" = "#95C36E", #green2, Stenotrophomonas
+  "Pantoea" = "#8CCCCE", #teal2, Pantoea
+  "Sphingobium", "#91C4E9", #blue2, Sphingobium
+  "Paenarthrobacter" = "#CCA0CA", #purple2, Paenarthrobacter
+  "Pseudomonas" = "#EA9A9C", #red2, Pseudomonas
+  "Rhodococcus" = "#FBB875", #orange2, Rhodococcus
+  "Brevundimonas" = "#F4D77E", #yellow2, Brevundimonas
+  "Microbacterium" = "#D8B498", #skintone2, Microbacterium
+  "Enterobacteriaceae" = "#919A15", #olive4, Enterobacteriaceae, Enterobacter
+  "Sphingomonas" = "#3D892E", #green4, Sphingomonas
+  "Achromobacter" = "#009099", #teal4, Achromobacter
+  "Erwinia" = "#0068A9", #blue4, Erwinia
+  "Microbacteriaceae" = "#9D4588", #purple4, Microbacteriaceae
+  "Rhizobium" = "#C23637", #red4, Rhizobium
+  "Pedobacter" = "#EA6302", #orange4, Pedobacter
+  "Delftia" = "#C69528", #yellow4, Delftia
+  "Acinetobacter" = "#885F4D", #skintone4, Acinetobacter
+  "uncultured" = "#2F3D17", #olive6, uncultured
+  "Luteibacter" = "#1E662A", #green5, Luteibacter
+  "Frondihabitans" = "#005D6E", #teal5, Frankiales
+  "Duganella" =  "#002752", #blue6, 
+  "Clavibacter" = "#6E2769", #purple5, 
+  "Hymenobacter" =  "#912321", #red5, Venn
+  "CL500-29_marine_group" = "#AE450B", #orange5, CL500-29_marine_group
+  "Erythrobacteriaceae" = "#926D17", #yellow5, Erythrobacteriaceae
+  "Bradyrhizobium" = "#684639", #skintone5, Marmoricola
+  "Paracoccus" = "#D95D5B", #red3, Venn
+  "Kallotenue" = "#F8C9C6", #red1, Venn
+  "Ktedonobacteria" = "#FFEBEF", #redMinimal, Venn
+  "Noviherbaspirillum" = "#00BFC4", #turqoise-ish, Noviherbaspirillum
+  "Novosphingobium" = "#F1EFA9", #olive1, 
+  "Nocardioides" = "#D3E4BE", #green1, Nocardioides
+  "Desertimonas" = "#C5E3EA", #teal1, Oxalobactereaceae
+  "Exiguobacterium" = "#C1E3FA", #blue1, Exiguobacterium
+  "Massilia" = "#E8D1E6", #purple1, Massilia
+  "Blastococcus" = "#FDDBB4", #orange1, Blastococcus
+  "Pseudarthrobacter" = "#FFEFBB", #yellow1, Pseudarthrobacter 
+  "Telluria" = "#F7E2D1" #skintone1, 
+)
+###
+#Pe abundance qPCR (Fig. 1A, B)
+table <- read.table("qPCR_table_UU_lab.txt", header = TRUE)
+table$Pe_isolate <- factor(table$Pe_isolate, levels = c('Untreated', 'Pe10', 'Pe11', 'Pe14'))
+table$Cultivar <- factor(table$Cultivar, levels = c('Viroflay', 'Caladonia'))
+Pe_lab <- ggplot(table, aes(x = Pe_isolate, y = Pe_abundance, fill = Inoculation)) +
+  facet_grid(. ~Cultivar) +
+  stat_summary(fun.y = mean, geom = "bar", position = position_dodge(0.9)) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", position = position_dodge(0.9), width = 0.2) +
+  geom_jitter(position = position_dodge(0.9), color = "black", alpha = 0.2) +
+  scale_y_continuous(name = "Pe abundance", limits = c(0, 10)) +
+  scale_fill_manual(values=c(Water = "orange", Wind = "purple", Untreated = "grey")) +
+  theme(#legend.position = 'none',
+	   axis.title.x=element_blank(),
+	   axis.text.x=element_text(angle = 30, hjust = 1, size = 10),
+	   axis.text.y=element_text(size = 10),
+	   axis.title.y=element_text(size = 10),
+	   plot.title = element_text(hjust = 0.5, size = 10))
+print(Pe_lab)
+ggsave(file="qPCR_Pe_abundance_UU_lab_legend.svg", plot=Pe_lab, width=4.5, height=2.2)
+#
+#no legend
+Pe_lab <- ggplot(table, aes(x = Pe_isolate, y = Pe_abundance, fill = Inoculation)) +
+  facet_grid(. ~Cultivar) +
+  stat_summary(fun.y = mean, geom = "bar", position = position_dodge(0.9)) +
+  stat_summary(fun.data = mean_se, geom = "errorbar", position = position_dodge(0.9), width = 0.2) +
+  geom_jitter(position = position_dodge(0.9), color = "black", alpha = 0.2) +
+  scale_y_continuous(name = "Ratio Pe/spinach ACTIN", limits = c(0, 10)) +
+  scale_fill_manual(values=c(Water = "orange", Wind = "purple", Untreated = "grey")) +
+  theme(legend.position = 'none',
+	   axis.title.x=element_blank(),
+	   axis.text.x=element_text(angle = 30, hjust = 1, size = 10),
+	   axis.text.y=element_text(size = 10),
+	   axis.title.y=element_text(size = 10),
+	   #plot.title = element_text(hjust = 0.5, size = 10),
+	   strip.text.x=element_text(size = 10))
+print(Pe_lab)
+ggsave(file="qPCR_Pe_abundance_UU_lab_nolegend.svg", plot=Pe_lab, width=4.5, height=2.2)
+###
+#PCoA (Bray-Curtis)
+#for legends
+metadata <- import_qiime_sample_data("Metadata_Spinach_lab_2019.txt")
+ASV_table <- import_biom(BIOMfilename = "Spinach_lab_2019_all_feature_table_NoNonsense_min5Sample_min110CountPerASV_min5000PerSample_withTax.biom")
+ASV_table_meta <- merge_phyloseq(ASV_table, metadata)
+colnames(tax_table(ASV_table_meta)) <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
+#all samples subsetted per location\UU_samples_relative = transform_sample_counts(UU_samples, function(x) x/sum(x))
+samples_relative = transform_sample_counts(ASV_table_meta, function(x) x/sum(x))
+####
+#UU samples only, Fig. 1C, D
+UU_samples_relative = subset_samples(samples_relative, Location == "UU")
+UU_samples = subset_samples(ASV_table_meta, Location == "UU")
+sample_data(UU_samples_relative)$Cultivar <- factor(sample_data(UU_samples_relative)$Cultivar, levels = c("Viroflay", "Caladonia"))
+sample_data(UU_samples_relative)$Pe_isolate <- factor(sample_data(UU_samples_relative)$Pe_isolate, levels = c("Untreated", "Pe10", "Pe11", "Pe14"))
+# all UU samples, (Fig. 1D)
+UU_samples_relative.ord <- ordinate(UU_samples_relative, "PCoA", "bray") #unweighted jaccard requires binary=TRUE
+UU_samples_relative_bray_PCoA_1 = plot_ordination(UU_samples_relative, UU_samples_relative.ord, type="samples", color="Pe_isolate", shape="Inoculation") #, shape="Cultivar") #, shape="Generation") #, axes = 2:3)
+print(UU_samples_relative_bray_PCoA_1)
+UU_samples_relative_bray_PCoA_2 <- UU_samples_relative_bray_PCoA_1 + 
+  facet_grid(~ Cultivar) +
+  scale_color_manual(values=c("Untreated" = "black", "Pe10" = "red", "Pe11" = "blue", "Pe14" = "green")) + #, "#66CC33", "lightblue", "blue", "#FF33CC")) +
+  stat_ellipse()
+print(UU_samples_relative_bray_PCoA_2)
+#ggsave(file="PCoA_Bray_UU_lab_legend.svg", plot=UU_samples_relative_bray_PCoA_2, width=5.5, height=3)
+#
+#no legend
+UU_samples_relative_bray_PCoA_2 <- UU_samples_relative_bray_PCoA_1 + 
+  facet_grid(~ Cultivar) +
+  scale_color_manual(values=c("Untreated" = "black", "Pe10" = "red", "Pe11" = "blue", "Pe14" = "green")) + #, "#66CC33", "lightblue", "blue", "#FF33CC")) +
+  stat_ellipse() +
+    theme(legend.position = 'none',
+	   #axis.title.x=element_blank(),
+	   axis.text.x=element_text(size = 10),
+	   axis.text.y=element_text(size = 10),
+	   strip.text.x=element_text(size = 10)) #,
+	   #axis.title.y=element_text(size = 10))
+print(UU_samples_relative_bray_PCoA_2)
+ggsave(file="PCoA_Bray_UU_lab_nolegend.svg", plot=UU_samples_relative_bray_PCoA_2, width=4, height=2.2)
+###
+#same but color cultivar and no panels (Fig. 1C)
+UU_samples_relative.ord <- ordinate(UU_samples_relative, "PCoA", "bray") #unweighted jaccard requires binary=TRUE
+UU_samples_relative_bray_PCoA_1 = plot_ordination(UU_samples_relative, UU_samples_relative.ord, type="samples", color="Cultivar", shape="Inoculation") #, shape="Cultivar") #, shape="Generation") #, axes = 2:3)
+print(UU_samples_relative_bray_PCoA_1)
+UU_samples_relative_bray_PCoA_2 <- UU_samples_relative_bray_PCoA_1 + 
+  facet_grid(~ Location) +
+  scale_color_manual(values=c("Viroflay" = "darkgreen", "Caladonia" = "#CC9900")) +
+  stat_ellipse()
+print(UU_samples_relative_bray_PCoA_2)
+#ggsave(file="PCoA_Bray_UU_lab_legend.svg", plot=UU_samples_relative_bray_PCoA_2, width=5.5, height=3)
+#
+#no legend
+UU_samples_relative_bray_PCoA_2 <- UU_samples_relative_bray_PCoA_1 + 
+  facet_grid(~ Location) +
+  scale_color_manual(values=c("Viroflay" = "darkgreen", "Caladonia" = "#CC9900")) +
+  stat_ellipse() +
+    theme(legend.position = 'none',
+	   #axis.title.x=element_blank(),
+	   axis.text.x=element_text(size = 10),
+	   axis.text.y=element_text(size = 10),
+	   strip.text.x=element_text(size = 10)) #,
+	   #axis.title.y=element_text(size = 10))
+print(UU_samples_relative_bray_PCoA_2)
+ggsave(file="PCoA_Bray_UU_lab_nolegend_colorCultivar.svg", plot=UU_samples_relative_bray_PCoA_2, width=2.2, height=2.2)
+#####
+###
+#Fig. 2, Outputs from ANCOM-BC differential abundance testing, UU samples only
+###
+#####
+UU_samples = subset_samples(ASV_table_meta, Location == "UU")
+###
+#Water-inoculated
+###
+#Pe10 (water) vs control in Viroflay as example, all other pairwise group tests were performed the same way on corresponding sample sets
+Untreated_Pe10Water = subset_samples(UU_samples, Pe_isolate_Inoculation == "Untreated" | Pe_isolate_Inoculation == "Pe10_Water")
+Untreated_Pe10Water_Viroflay = subset_samples(Untreated_Pe10Water, Cultivar == "Viroflay")
+feature.ancom = abundances(Untreated_Pe10Water_Viroflay) 
+meta.data <- metadata
+sample.var = "Sample" # variable in metadata that describes the sample names in feature.table
+group.var = "Pe_isolate" # variable in metadata that describes 2 sample groups to compare
+zero.cut = 0.90
+# Numerical fraction between 0 and 1. Taxa with proportion of zeroes greater than zero.cut are not included in the analysis
+# Keep this max 1.0 to remove ASVs marked as outliers -> only NA and 0 counts remaining, resulting in proportion = 1.0
+lib.cut = 0
+# Samples with library size less than lib.cut are not included in the analysis; I don't filter any more in this step
+neg.lb = TRUE 
+# TRUE indicates a taxon would be classified as a structural zero in the corresponding experimental group using its asymptotic lower bound
+# Filtering out outliers
+# Marking structural zeros
+# Load function at bottom of code
+pre.process = feature_table_pre_process(feature.ancom, meta.data, sample.var, 
+                                        group.var, zero.cut, lib.cut, neg.lb)
+ 
+# Note that pre.process contains fewer ASVs compared to feature.ancom; outliers removed
+ 
+# Filter feature table etc. for pre-processed ASVs
+feature.ancom = pre.process$feature.table
+group.name = pre.process$group.name
+group.ind = pre.process$group.ind
+struc.zero = pre.process$structure.zeros
+ 
+# Export info on structural zeros
+struc.zero.df <- data.frame(ID = row.names(struc.zero), struc.zero)
+#write.csv(struc.zero.df, file = "HAM_ANCOM_structuralzeroes_phyllosphere.csv")
+ 
+ 
+# Parameters for ANCOM-BC
+grp.name = group.name
+grp.ind = group.ind
+adj.method = "fdr" # default is Bonferroni
+ 
+tol.EM = 1e-5; max.iterNum = 100; perNum = 1000; alpha = 0.05
+
+out = ANCOM_BC(feature.ancom, grp.name, grp.ind, struc.zero,
+               adj.method, tol.EM, max.iterNum, perNum, alpha)
+ 
+res = cbind(taxon = rownames(out$feature.table), out$res)
+ 
+# Remove scientific writing
+res <- format(res, scientific = FALSE)
+res <- as.data.frame(res)
+res$padj <- p.adjust(res$p.val, method = "BH")
+###
+#do the same for the other pairwise comparisons; subset accordingly
+###
+#####
+###
+#Significant enrichment is based on Bonferroni-corrected P<0.05 for non-structural zero ASVs, or presence in at least 5 more Pe-infected samples than uninfected samples, as detailed in Extended_Data_1.
+#Lists of these enriched ASVs were used to generate Venns in the manuscript using (http://bioinformatics.psb.ugent.be/webtools/Venn/)
+#Overlap in enriched ASVs between Pe cultures was indicated in files as specified below, towards the bar graphs in Fig. 2.
+###
+#stacked barplots of ASVs enriched water- and/or wind-inoculated samples
+###
+#####
+c25 <- c(
+  "Pantoea" = "dodgerblue2", "Erwinia" = "brown", "Paenibacillus" = "#E31A1C", # red Pseudomonas
+  "Luteibacter" = "green4",
+  "Brevundimonas"= "#6A3D9A", # purple
+  "Enterobacteriaceae" = "yellow2", # orange
+  "Methylobacterium" = "black", 
+  "Bradyrhizobium" = "skyblue2", "uncultured" = "white", "uncultured_bacterium" = "white", "Rhodanobacter" = "#FB9A99", # lt pink
+  "Arthrobacter" = "#CAB2D6", # lt purple
+  "Novosphingobium" = "#FDBF6F", # lt orange
+  "Rahnella" = "gray70", "Achromobacter" = "khaki2",
+  "Enterobacter" = "maroon", "Sphingomonas" = "orchid1", "Rhodococcus" = "deeppink1", "Microbacteriaceae" = "blue1", "Stenotrophomonas" = "steelblue4",
+  "Pseudomonas" = "darkturquoise", "Curtobacterium" = "green1", "Sphingobium" = "yellow4", "Pedobacter" = "yellow3",
+  "Microbacterium" = "darkorange4", "Paenarthrobacter" = "brown"
+)
+c8 <- c(
+  "Pantoea" = "#6A3D9A",
+  "Enterobacter" = "orchid1", "Rhodococcus" = "deeppink1", "Stenotrophomonas" = "steelblue4",
+  "Pseudomonas" = "darkturquoise", "Curtobacterium" = "green1", "Microbacterium" = "yellow3",
+  "Paenarthrobacter" = "brown"
+)
+###
+#Pe10
+###
+#####
+Pe10_water_vs_wind = subset_samples(UU_samples_relative, Pe_isolate == "Untreated" | Pe_isolate == "Pe10" )
+UU_Pe10_water_vs_wind = subset_samples(Pe10_water_vs_wind, Location == "UU")
+Long_ASV_table_meta_relative <- UU_Pe10_water_vs_wind %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("Pe10_water_vs_wind.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched_in[is.na(Long_ASV_table_meta_relative_3$Enriched_in)] <- "Other"
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Cultivar, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = mean(Abundance))
+#order rows based on Enriched_in column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Both" | Enriched_in == "Water" | Enriched_in == "Wind")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Other <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Other")
+other_melt <- Other %>%
+  group_by(Inoculation, Cultivar, Pe_isolate_Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = sum(mean_abundance))
+long_ASV_table_meta_relative_3_melt <- rbind(Enriched, other_melt)
+long_ASV_table_meta_relative_3_melt$OTU[is.na(long_ASV_table_meta_relative_3_melt$OTU)] <- "Other"
+long_ASV_table_meta_relative_3_melt$Taxonomy[is.na(long_ASV_table_meta_relative_3_melt$Taxonomy)] <- "Other"
+#write.table(long_ASV_table_meta_relative_3_melt, file = "UU_labs_Pe10_water_vs_wind_ASV_abundances.txt", sep = "\t", dec = ".")
+Long_ASV_table_meta_relative_4 <- long_ASV_table_meta_relative_3_melt
+Enriched$Pe_isolate <- factor(Enriched$Pe_isolate, levels = c('Untreated', 'Pe10'))
+Enriched$Enriched_in <- factor(Enriched$Enriched_in, levels = c('Wind', 'Water', 'Both'))
+Enriched$Cultivar <- factor(Enriched$Cultivar, levels = c('Viroflay', 'Caladonia'))
+Enriched$Pe_isolate_Inoculation <- factor(Enriched$Pe_isolate_Inoculation, levels = c('Untreated', 'Pe10_Water', 'Pe10_Wind'))
+custom_order <- c("Wind", "Water", "Both")
+Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = unique(Enriched$Taxonomy[order(match(Enriched$Enriched_in, custom_order))]))
+#Fig. 2D (different colors than in manuscript)
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Enriched_in))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity") + #, color = '#333333') +
+  #scale_fill_manual(values = taxColors) +
+  scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) +
+  guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+#
+#Taxonomy fill (Fig. 2G; different colors than in manuscript, based on c39)
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c8) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) +
+  guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+###
+#Pe11
+###
+Pe11_water_vs_wind = subset_samples(UU_samples_relative, Pe_isolate == "Untreated" | Pe_isolate == "Pe11" )
+UU_Pe11_water_vs_wind = subset_samples(Pe11_water_vs_wind, Location == "UU")
+Long_ASV_table_meta_relative <- UU_Pe11_water_vs_wind %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("Pe11_water_vs_wind.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched_in[is.na(Long_ASV_table_meta_relative_3$Enriched_in)] <- "Other"
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Cultivar, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = mean(Abundance))
+#order rows based on Enriched_in column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Both" | Enriched_in == "Water" | Enriched_in == "Wind")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Other <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Other")
+other_melt <- Other %>%
+  group_by(Inoculation, Cultivar, Pe_isolate_Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = sum(mean_abundance))
+long_ASV_table_meta_relative_3_melt <- rbind(Enriched, other_melt)
+long_ASV_table_meta_relative_3_melt$OTU[is.na(long_ASV_table_meta_relative_3_melt$OTU)] <- "Other"
+long_ASV_table_meta_relative_3_melt$Taxonomy[is.na(long_ASV_table_meta_relative_3_melt$Taxonomy)] <- "Other"
+#write.table(long_ASV_table_meta_relative_3_melt, file = "UU_labs_Pe11_water_vs_wind_ASV_abundances.txt", sep = "\t", dec = ".")
+Long_ASV_table_meta_relative_4 <- long_ASV_table_meta_relative_3_melt
+Enriched$Pe_isolate <- factor(Enriched$Pe_isolate, levels = c('Untreated', 'Pe11'))
+Enriched$Enriched_in <- factor(Enriched$Enriched_in, levels = c('Wind', 'Water', 'Both'))
+Enriched$Cultivar <- factor(Enriched$Cultivar, levels = c('Viroflay', 'Caladonia'))
+Enriched$Pe_isolate_Inoculation <- factor(Enriched$Pe_isolate_Inoculation, levels = c('Untreated', 'Pe11_Water', 'Pe11_Wind'))
+custom_order <- c("Wind", "Water", "Both")
+Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = unique(Enriched$Taxonomy[order(match(Enriched$Enriched_in, custom_order))]))
+#Fig. 2E (different colors than in manuscript)
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Enriched_in))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity") + #, color = '#333333') +
+  #scale_fill_manual(values = taxColors) +
+  scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) +
+  guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+#
+#Taxonomy fill (Fig. 2H; different colors than in manuscript, based on c39)
+#
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c8) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) +
+  guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+###
+#Pe14
+###
+Pe14_water_vs_wind = subset_samples(UU_samples_relative, Pe_isolate == "Untreated" | Pe_isolate == "Pe14" )
+UU_Pe14_water_vs_wind = subset_samples(Pe14_water_vs_wind, Location == "UU")
+Long_ASV_table_meta_relative <- UU_Pe14_water_vs_wind %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("Pe14_water_vs_wind.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched_in[is.na(Long_ASV_table_meta_relative_3$Enriched_in)] <- "Other"
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Cultivar, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = mean(Abundance))
+#order rows based on Enriched_in column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Both" | Enriched_in == "Water" | Enriched_in == "Wind")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Other <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Other")
+other_melt <- Other %>%
+  group_by(Inoculation, Cultivar, Pe_isolate_Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = sum(mean_abundance))
+long_ASV_table_meta_relative_3_melt <- rbind(Enriched, other_melt)
+long_ASV_table_meta_relative_3_melt$OTU[is.na(long_ASV_table_meta_relative_3_melt$OTU)] <- "Other"
+long_ASV_table_meta_relative_3_melt$Taxonomy[is.na(long_ASV_table_meta_relative_3_melt$Taxonomy)] <- "Other"
+#write.table(long_ASV_table_meta_relative_3_melt, file = "UU_labs_Pe14_water_vs_wind_ASV_abundances.txt", sep = "\t", dec = ".")
+Long_ASV_table_meta_relative_4 <- long_ASV_table_meta_relative_3_melt
+Enriched$Pe_isolate <- factor(Enriched$Pe_isolate, levels = c('Untreated', 'Pe14'))
+Enriched$Enriched_in <- factor(Enriched$Enriched_in, levels = c('Wind', 'Water', 'Both'))
+Enriched$Cultivar <- factor(Enriched$Cultivar, levels = c('Viroflay', 'Caladonia'))
+Enriched$Pe_isolate_Inoculation <- factor(Enriched$Pe_isolate_Inoculation, levels = c('Untreated', 'Pe14_Water', 'Pe14_Wind'))
+custom_order <- c("Wind", "Water", "Both")
+Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = unique(Enriched$Taxonomy[order(match(Enriched$Enriched_in, custom_order))]))
+#Fig. 2F (different colors than in manuscript)
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Enriched_in))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity") + #, color = '#333333') +
+  #scale_fill_manual(values = taxColors) +
+  scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) #+
+  #guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+#
+#Taxonomy fill (Fig. 2I; different colors than in manuscript, based on c39)
+#
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate_Inoculation, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_wrap(~Cultivar) + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c8) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  #legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) #+
+  #guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+#####
+###
+#Towards Fig. 3
+###
+####
+#stacked chart with ASVs enriched in in at least 2 Pe cultures from UU, L2, L3
+Viroflay_only_all_locations_noWind = subset_samples(samples_relative, Cultivar == "Viroflay" & Inoculation != "Wind")
+Long_ASV_table_meta_relative <- Viroflay_only_all_locations_noWind %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("UU_RZ_Bejo_enriched_in_min2.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched_in[is.na(Long_ASV_table_meta_relative_3$Enriched_in)] <- "Other"
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Location, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = mean(Abundance))
+#order rows based on Enriched_in column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Five" | Enriched_in == "Four" | Enriched_in == "Three" | Enriched_in == "Two" | Enriched_in == "One")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Other <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Other")
+other_melt <- Other %>%
+  group_by(Inoculation, Location, Pe_isolate_Inoculation, Pe_isolate, Taxonomy, Enriched_in) %>%
+  summarise(mean_abundance = sum(mean_abundance))
+long_ASV_table_meta_relative_3_melt <- rbind(Enriched, other_melt)
+long_ASV_table_meta_relative_3_melt$OTU[is.na(long_ASV_table_meta_relative_3_melt$OTU)] <- "Other"
+long_ASV_table_meta_relative_3_melt$Taxonomy[is.na(long_ASV_table_meta_relative_3_melt$Taxonomy)] <- "Other"
+#write.table(long_ASV_table_meta_relative_3_melt, file = "UURZBejo_labs_Enriched_water_ASV_abundances.txt", sep = "\t", dec = ".")
+Long_ASV_table_meta_relative_4 <- long_ASV_table_meta_relative_3_melt
+Enriched$Pe_isolate <- factor(Enriched$Pe_isolate, levels = c('Untreated', 'Pe10', 'Pe11', 'Pe14'))
+Enriched$Location <- factor(Enriched$Location, levels = c('UU', 'L2', 'L3'))
+Enriched$Enriched_in <- factor(Enriched$Enriched_in, levels = c('One', 'Two', 'Three', 'Four', 'Five'))
+#Enriched$Cultivar <- factor(Enriched$Cultivar, levels = c('Viroflay', 'Caladonia'))
+#Enriched$Pe_isolate_Inoculation <- factor(Enriched$Pe_isolate_Inoculation, levels = c('Untreated', 'Pe14_Water', 'Pe14_Wind'))
+custom_order <- c('One', 'Two', 'Three', 'Four', 'Five')
+Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = unique(Enriched$Taxonomy[order(match(Enriched$Enriched_in, custom_order))]))
+Enriched <- subset(Enriched, Taxonomy != "Other")
+Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = c(
+"Other",
+"Pedobacter",
+"Luteibacter",
+"Acinetobacter",
+"Delftia",
+"Rhizobium",
+"Erwinia",
+"Sphingomonas",
+"Microbacteriaceae",
+"Novosphingobium",
+"Achromobacter",
+"Enterobacteriaceae",
+"Sphingobium",
+"Brevundimonas",
+"Microbacterium",
+"Pseudomonas",
+"Pantoea",
+"Paenarthrobacter",
+"Stenotrophomonas",
+"Curtobacterium",
+"Rhodococcus"
+)
+)
+library(tidyverse)
+#
+#Taxonomy fill, Fig. 3C
+#
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_grid(~Location, scales = "free", space = "free") + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c39) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  legend.position = "left",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) #+
+  #guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+###
+#towards based on enrichment consistency
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+group_by(OTU, Location, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Enriched_in) %>%
+  summarise(mean_abundance = mean(Abundance)) %>%
+  group_by(Location, Pe_isolate_Inoculation, Inoculation, Pe_isolate, Enriched_in) %>%
+  summarise(mean_abundance_2 = sum(mean_abundance))
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Five" | Enriched_in == "Four" | Enriched_in == "Three" | Enriched_in == "Two" | Enriched_in == "One")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Other <- subset(long_ASV_table_meta_relative_2_melt, Enriched_in == "Other")
+other_melt <- Other %>%
+  group_by(Inoculation, Location, Pe_isolate_Inoculation, Pe_isolate, Enriched_in) %>%
+  summarise(mean_abundance = sum(mean_abundance))
+long_ASV_table_meta_relative_3_melt <- rbind(Enriched, other_melt)
+long_ASV_table_meta_relative_3_melt$OTU[is.na(long_ASV_table_meta_relative_3_melt$OTU)] <- "Other"
+long_ASV_table_meta_relative_3_melt$Taxonomy[is.na(long_ASV_table_meta_relative_3_melt$Taxonomy)] <- "Other"
+#write.table(long_ASV_table_meta_relative_3_melt, file = "UURZBejo_labs_Enriched_water_ASV_abundances.txt", sep = "\t", dec = ".")
+Long_ASV_table_meta_relative_4 <- long_ASV_table_meta_relative_3_melt
+Enriched$Pe_isolate <- factor(Enriched$Pe_isolate, levels = c('Untreated', 'Pe10', 'Pe11', 'Pe14'))
+Enriched$Location <- factor(Enriched$Location, levels = c('UU', 'L2', 'L3'))
+Enriched$Enriched_in <- factor(Enriched$Enriched_in, levels = c('One', 'Two', 'Three', 'Four', 'Five'))
+#Enriched$Cultivar <- factor(Enriched$Cultivar, levels = c('Viroflay', 'Caladonia'))
+#Enriched$Pe_isolate_Inoculation <- factor(Enriched$Pe_isolate_Inoculation, levels = c('Untreated', 'Pe14_Water', 'Pe14_Wind'))
+#custom_order <- c('One', 'Two', 'Three', 'Four', 'Five')
+#Enriched$Taxonomy <- factor(Enriched$Taxonomy, levels = unique(Enriched$Taxonomy[order(match(Enriched$Enriched_in, custom_order))]))
+###
+#based on enrichment consistency (Fig. 3B; different colors than in manuscript)
+stacked_barplot <- ggplot(Enriched, aes(x = Pe_isolate, y = mean_abundance_2, fill = Enriched_in))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_grid(~Location, scales = "free", space = "free") + #, scales = "free") +
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  #scale_fill_manual(values = taxColors) +
+  scale_fill_manual(values = c(Five='red', Four='deeppink', Three = '#ffc0cb', Two = '#ffebef', One = 'white')) + # redhex #FF0000 deeppink hex #FF1493
+  theme(axis.title.x = element_blank(),
+  axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  legend.position = "none",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10)) #+
+  #guides(fill = guide_legend(reverse = TRUE))
+  print(stacked_barplot)
+#####
+###
+#Towards Fig. 4, starting with Andijk field data
+###
+#####
+metadata <- import_qiime_sample_data("metadata_PV2020.txt")
+ASV_table <- import_biom(BIOMfilename = "PV2020_Field_16S_trimmed_trimmed_feature_table_NoNonsense_min6Sample_min100CountPerASV_w_tax.biom")
+ASV_table_meta <- merge_phyloseq(ASV_table, metadata)
+colnames(tax_table(ASV_table_meta)) <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
+#all samples subsetted per location\UU_samples_relative = transform_sample_counts(UU_samples, function(x) x/sum(x))
+samples_relative = transform_sample_counts(ASV_table_meta, function(x) x/sum(x))
+###
+#for fun and because informative, not used in a figure: comment in geom_point line for PCoA with sample points scaled to qPCR-based Pe abundance
+samples_relative.ord <- ordinate(samples_relative, "PCoA", "bray") #unweighted jaccard requires binary=TRUE , weighted = TRUE
+samples_relative_bray_PCoA_1 = plot_ordination(samples_relative, samples_relative.ord, type="samples", color="Pfs") #+ 
+  #geom_point(aes(size=Pfs_abundance)) #, shape="Generation") #, axes = 2:3)
+print(samples_relative_bray_PCoA_1)
+#Fig. 4B
+samples_relative_bray_PCoA_4 <- samples_relative_bray_PCoA_1 + 
+  #geom_point(aes(size = Pfs_abundance)) +
+  #geom_text(aes(label=Sample),hjust=0, vjust=0)+
+  #ggtitle("Generation 9") + 
+  #theme(plot.title = element_text(hjust = 0.5)) +
+  #facet_grid( ~ Field) +
+  theme(legend.position = "none",
+  axis.title.y=element_text(size=10),
+  axis.title.x=element_text(size=10),
+  axis.text.y=element_text(size=10),
+  axis.text.x=element_text(size=10)) +
+  scale_color_manual(values=c("Infected" = "red", "Uninfected" = "blue")) + #, "#66CC33", "#FF33CC")) + #, "#66CC33", "lightblue", "blue", "#FF33CC")) #+
+  #geom_hline(yintercept=-0.075, linetype="dashed", color = "grey", size=2) +
+  #annotate(geom="text", x=0.1, y=0.1, label="MPIPZ", color="grey", size = 7) +
+  #annotate(geom="text", x=0.1, y=-0.25, label="UU", color="grey", size = 7) +
+  #geom_point(aes(fill=Treatment), size=4, colour="black", pch=21) #+
+  stat_ellipse()
+print(samples_relative_bray_PCoA_4)
+###
+#ANCOM-BC with PV field data
+###
+feature.ancom = abundances(ASV_table_meta) 
+meta.data <- metadata
+sample.var = "ID" # variable in metadata that describes the sample names in feature.table
+group.var = "Pfs" # variable in metadata that describes 2 sample groups to compare
+zero.cut = 0.90
+# Numerical fraction between 0 and 1. Taxa with proportion of zeroes greater than zero.cut are not included in the analysis
+# Keep this max 1.0 to remove ASVs marked as outliers -> only NA and 0 counts remaining, resulting in proportion = 1.0
+lib.cut = 0
+# Samples with library size less than lib.cut are not included in the analysis; I don't filter any more in this step
+neg.lb = TRUE 
+# TRUE indicates a taxon would be classified as a structural zero in the corresponding experimental group using its asymptotic lower bound
+# Filtering out outliers
+# Marking structural zeros
+# Load function at bottom of code
+pre.process = feature_table_pre_process(feature.ancom, meta.data, sample.var, 
+                                        group.var, zero.cut, lib.cut, neg.lb)
+ 
+# Note that pre.process contains fewer ASVs compared to feature.ancom; outliers removed
+ 
+# Filter feature table etc. for pre-processed ASVs
+feature.ancom = pre.process$feature.table
+group.name = pre.process$group.name
+group.ind = pre.process$group.ind
+struc.zero = pre.process$structure.zeros
+ 
+# Export info on structural zeros
+struc.zero.df <- data.frame(ID = row.names(struc.zero), struc.zero)
+#write.csv(struc.zero.df, file = "HAM_ANCOM_structuralzeroes_phyllosphere.csv")
+ 
+ 
+# Parameters for ANCOM-BC
+grp.name = group.name
+grp.ind = group.ind
+adj.method = "fdr" # default is Bonferroni
+ 
+tol.EM = 1e-5; max.iterNum = 100; perNum = 1000; alpha = 0.05
+
+out = ANCOM_BC(feature.ancom, grp.name, grp.ind, struc.zero,
+               adj.method, tol.EM, max.iterNum, perNum, alpha)
+meanAbundances <- out$mu
+meanAbundances_df <- as.data.frame(meanAbundances)
+estimatedFractions_adjustments <- out$d
+write.csv(meanAbundances_df, "ANCOM_andijk_estimated_meanAbundances.csv")
+
+res = cbind(taxon = rownames(out$feature.table), out$res)
+ 
+# Remove scientific writing
+res <- format(res, scientific = FALSE)
+res <- as.data.frame(res)
+res$padj <- p.adjust(res$p.val, method = "BH")
+#####
+#towards Fig. 4D
+#####
+Long_ASV_table_meta_relative <- samples_relative %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("Andijk_enriched.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched[is.na(Long_ASV_table_meta_relative_3$Enriched)] <- "Other"
+###
+#plot per sample
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Sample, Pfs, Taxonomy, Enriched, Location) %>%
+  summarise(mean_abundance = mean(Abundance))
+###
+#summary to write to file
+long_ASV_table_meta_relative_5_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Pfs, Taxonomy, Enriched) %>%
+  summarise(mean_abundance = mean(Abundance))
+#write.csv(long_ASV_table_meta_relative_5_melt, "Andijk_enriched_ASVs_abundance_summary.csv")
+#order rows based on Enriched column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched == "Yes")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Enriched$Pfs <- factor(Enriched$Pfs, levels = c('Uninfected', 'Infected'))
+#Fig. 4D (taxonomies updated with newer SILVA db resulting in more taxonomies in the figure color legend (based on c39_alt1), but profile is unchanged)
+stacked_barplot <- ggplot(Enriched, aes(x = Sample, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_grid(Location~Pfs, scales = "free", space="free_x") + #
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c39) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  #axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  axis.text.x = element_blank(),
+  axis.ticks.x = element_blank(),
+  legend.position = "bottom",
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10),
+  strip.text.y = element_text(size = 10),
+  strip.text.x = element_text(size = 10),
+  legend.text = element_text(size = 10),
+  legend.title = element_text(size = 10)) # +
+  #guides(fill=guide_legend(ncol=2))
+print(stacked_barplot)
+###
+#Warmenhuizen field
+###
+#####
+metadata <- import_qiime_sample_data("metadata_Warmenhuizen_field_2019.txt")
+ASV_table <- import_biom(BIOMfilename = "Warmenhuizen_feature_table_repaired_NoNonsense_min3Sample_min130CountPerASV_min5000PerSample_inclTax.biom")
+ASV_table_meta <- merge_phyloseq(ASV_table, metadata)
+colnames(tax_table(ASV_table_meta)) <- c("Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species")
+samples_relative = transform_sample_counts(ASV_table_meta, function(x) x/sum(x))
+###
+samples_relative.ord <- ordinate(samples_relative, "PCoA", "bray") #unweighted jaccard requires binary=TRUE , weighted = TRUE
+samples_relative_bray_PCoA_1 = plot_ordination(samples_relative, samples_relative.ord, type="samples", color="Symptoms_based_on_qPCR") #+ 
+  #geom_point(aes(size=Pfs_abundance)) #, shape="Generation") #, axes = 2:3)
+print(samples_relative_bray_PCoA_1)
+###
+#2 big outliers dominating PC1 and PC2
+samples_relative_bray_PCoA_4 <- samples_relative_bray_PCoA_1 + 
+  geom_text(aes(label=Sample),hjust=0, vjust=0)+
+  #ggtitle("Generation 9") + 
+  #theme(plot.title = element_text(hjust = 0.5)) +
+  #facet_grid( ~ Field) +
+  #theme(legend.position = "none") + 
+  scale_color_manual(values=c("Infected" = "red", "Uninfected" = "blue")) #, "#66CC33", "#FF33CC")) + #, "#66CC33", "lightblue", "blue", "#FF33CC")) #+
+  #geom_hline(yintercept=-0.075, linetype="dashed", color = "grey", size=2) +
+  #annotate(geom="text", x=0.1, y=0.1, label="MPIPZ", color="grey", size = 7) +
+  #annotate(geom="text", x=0.1, y=-0.25, label="UU", color="grey", size = 7) +
+  #geom_point(aes(fill=Treatment), size=4, colour="black", pch=21) #+
+  #stat_ellipse()
+print(samples_relative_bray_PCoA_4)
+###
+#outliers are VYI10 and VYI15, omit for further analyses
+samples_filtered = subset_samples(samples_relative, Sample == "V-Y-I-1" | Sample == "V-Y-I-11" | Sample == "V-Y-I-12" | Sample == "V-Y-I-13" |
+  Sample == "V-Y-I-16" | Sample == "V-Y-I-18" | Sample == "V-Y-I-2" | Sample == "V-Y-I-3" | Sample == "V-Y-I-7" | Sample == "V-Y-I-8" | Sample == "V-Y-I-9" |
+  Sample == "V-Y-N-1" | Sample == "V-Y-N-10" | Sample == "V-Y-N-13" | Sample == "V-Y-N-14" | Sample == "V-Y-N-15" | Sample == "V-Y-N-16" | Sample == "V-Y-N-18" |
+  Sample == "V-Y-N-2" | Sample == "V-Y-N-4" | Sample == "V-Y-N-6" | Sample == "V-Y-N-7" | Sample == "V-Y-N-8" | Sample == "V-Y-N-9")
+samples_relative.ord <- ordinate(samples_filtered, "PCoA", "bray") #unweighted jaccard requires binary=TRUE , weighted = TRUE
+samples_relative_bray_PCoA_1 = plot_ordination(samples_relative, samples_relative.ord, type="samples", color="Symptoms_based_on_qPCR") # + 
+#  geom_point(aes(size=Pfs_abundance)) #, shape="Generation") #, axes = 2:3)
+print(samples_relative_bray_PCoA_1)
+#Fig. 4A
+samples_relative_bray_PCoA_4 <- samples_relative_bray_PCoA_1 + 
+  #geom_point(aes(size = Pfs_abundance)) +
+  #geom_text(aes(label=Sample),hjust=0, vjust=0)+
+  #ggtitle("Generation 9") + 
+  #theme(plot.title = element_text(hjust = 0.5)) +
+  #facet_grid( ~ Field) +
+  theme(legend.position = "none",
+  axis.title.y=element_text(size=10),
+  axis.title.x=element_text(size=10),
+  axis.text.y=element_text(size=10),
+  axis.text.x=element_text(size=10)) +
+  scale_color_manual(values=c("Infected" = "red", "Uninfected" = "blue")) + #, "#66CC33", "#FF33CC")) + #, "#66CC33", "lightblue", "blue", "#FF33CC")) #+
+  #geom_hline(yintercept=-0.075, linetype="dashed", color = "grey", size=2) +
+  #annotate(geom="text", x=0.1, y=0.1, label="MPIPZ", color="grey", size = 7) +
+  #annotate(geom="text", x=0.1, y=-0.25, label="UU", color="grey", size = 7) +
+  #geom_point(aes(fill=Treatment), size=4, colour="black", pch=21) #+
+  stat_ellipse()
+print(samples_relative_bray_PCoA_4)
+###
+#Towards Fig. 4C
+samples_filtered = subset_samples(ASV_table_meta, Sample == "V-Y-I-1" | Sample == "V-Y-I-11" | Sample == "V-Y-I-12" | Sample == "V-Y-I-13" |
+  Sample == "V-Y-I-16" | Sample == "V-Y-I-18" | Sample == "V-Y-I-2" | Sample == "V-Y-I-3" | Sample == "V-Y-I-7" | Sample == "V-Y-I-8" | Sample == "V-Y-I-9" |
+  Sample == "V-Y-N-1" | Sample == "V-Y-N-10" | Sample == "V-Y-N-13" | Sample == "V-Y-N-14" | Sample == "V-Y-N-15" | Sample == "V-Y-N-16" | Sample == "V-Y-N-18" |
+  Sample == "V-Y-N-2" | Sample == "V-Y-N-4" | Sample == "V-Y-N-6" | Sample == "V-Y-N-7" | Sample == "V-Y-N-8" | Sample == "V-Y-N-9")
+feature.ancom = abundances(samples_filtered) 
+meta.data <- metadata
+sample.var = "Sample" # variable in metadata that describes the sample names in feature.table
+group.var = "Symptoms_based_on_qPCR" # variable in metadata that describes 2 sample groups to compare
+zero.cut = 0.90
+# Numerical fraction between 0 and 1. Taxa with proportion of zeroes greater than zero.cut are not included in the analysis
+# Keep this max 1.0 to remove ASVs marked as outliers -> only NA and 0 counts remaining, resulting in proportion = 1.0
+lib.cut = 0
+# Samples with library size less than lib.cut are not included in the analysis; I don't filter any more in this step
+neg.lb = TRUE 
+# TRUE indicates a taxon would be classified as a structural zero in the corresponding experimental group using its asymptotic lower bound
+# Filtering out outliers
+# Marking structural zeros
+# Load function at bottom of code
+pre.process = feature_table_pre_process(feature.ancom, meta.data, sample.var, 
+                                        group.var, zero.cut, lib.cut, neg.lb)
+ 
+# Note that pre.process contains fewer ASVs compared to feature.ancom; outliers removed
+ 
+# Filter feature table etc. for pre-processed ASVs
+feature.ancom = pre.process$feature.table
+group.name = pre.process$group.name
+group.ind = pre.process$group.ind
+struc.zero = pre.process$structure.zeros
+ 
+# Export info on structural zeros
+struc.zero.df <- data.frame(ID = row.names(struc.zero), struc.zero)
+#write.csv(struc.zero.df, file = "HAM_ANCOM_structuralzeroes_phyllosphere.csv")
+# Parameters for ANCOM-BC
+grp.name = group.name
+grp.ind = group.ind
+adj.method = "fdr" # default is Bonferroni
+ 
+tol.EM = 1e-5; max.iterNum = 100; perNum = 1000; alpha = 0.05
+
+out = ANCOM_BC(feature.ancom, grp.name, grp.ind, struc.zero,
+               adj.method, tol.EM, max.iterNum, perNum, alpha)
+ 
+res = cbind(taxon = rownames(out$feature.table), out$res)
+ 
+# Remove scientific writing
+res <- format(res, scientific = FALSE)
+res <- as.data.frame(res)
+res$padj <- p.adjust(res$p.val, method = "BH")
+###
+#To plot ASVs of interest (Fig. 4C)
+samples_filtered = subset_samples(samples_relative, Sample == "V-Y-I-1" | Sample == "V-Y-I-11" | Sample == "V-Y-I-12" | Sample == "V-Y-I-13" |
+  Sample == "V-Y-I-16" | Sample == "V-Y-I-18" | Sample == "V-Y-I-2" | Sample == "V-Y-I-3" | Sample == "V-Y-I-7" | Sample == "V-Y-I-8" | Sample == "V-Y-I-9" |
+  Sample == "V-Y-N-1" | Sample == "V-Y-N-10" | Sample == "V-Y-N-13" | Sample == "V-Y-N-14" | Sample == "V-Y-N-15" | Sample == "V-Y-N-16" | Sample == "V-Y-N-18" |
+  Sample == "V-Y-N-2" | Sample == "V-Y-N-4" | Sample == "V-Y-N-6" | Sample == "V-Y-N-7" | Sample == "V-Y-N-8" | Sample == "V-Y-N-9")
+Long_ASV_table_meta_relative <- samples_filtered %>%
+  psmelt() # Melt to long format
+Long_ASV_table_meta_relative$Abundance <- Long_ASV_table_meta_relative$Abundance * 100
+#add column based on overlap in enriched/depleted in all Hpa samples (DESeq2 output)
+overlap <- read.table("Warmenhuizen_enriched.txt", header = TRUE)
+Long_ASV_table_meta_relative_3 <- left_join(Long_ASV_table_meta_relative, overlap, by = "OTU")
+#replace <NA> with Other
+Long_ASV_table_meta_relative_3$Taxonomy[is.na(Long_ASV_table_meta_relative_3$Taxonomy)] <- "Other"
+Long_ASV_table_meta_relative_3$Enriched[is.na(Long_ASV_table_meta_relative_3$Enriched)] <- "Other"
+###
+#plot per sample
+long_ASV_table_meta_relative_2_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Replicate, Sample, Symptoms_based_on_qPCR, Taxonomy, Enriched) %>%
+  summarise(mean_abundance = mean(Abundance))
+###
+#summary of enriched ASVs to write to file
+long_ASV_table_meta_relative_6_melt <- Long_ASV_table_meta_relative_3 %>%
+  group_by(OTU, Symptoms_based_on_qPCR, Taxonomy, Enriched) %>%
+  summarise(mean_abundance = mean(Abundance))
+#write.table(long_ASV_table_meta_relative_6_melt, file = "Warmenhuizen_enriched_ASVs_abundance_summary.txt", sep = "\t")
+#order rows based on Enriched column
+Enriched <- subset(long_ASV_table_meta_relative_2_melt, Enriched == "Yes")
+Enriched <- Enriched[order(-Enriched$mean_abundance),]
+Enriched$Symptoms_based_on_qPCR <- factor(Enriched$Symptoms_based_on_qPCR, levels = c('Uninfected', 'Infected'))
+#
+forPlot <- subset(Enriched, Taxonomy == "Paenarthrobacter" | Taxonomy == "Pseudomonas")
+stacked_barplot <- ggplot(forPlot, aes(x = Sample, y = mean_abundance, fill = Taxonomy))+ # fill = reorder(Taxonomy, mean_abundance)
+  facet_grid(Taxonomy~Symptoms_based_on_qPCR, scales = "free", space="free_x") + #
+  scale_y_continuous(name = "Abundance (%)") +
+  geom_bar(stat = "identity", color = '#333333') +
+  scale_fill_manual(values = c39) +
+  #scale_fill_manual(values = c("Both" = "red", "Water" = "#FFA500", "Wind" = "#A020F0")) +
+  theme(axis.title.x = element_blank(),
+  #axis.text.x = element_text(size = 10, angle = 45, hjust = 1),
+  axis.text.x = element_blank(),
+  legend.position = "none",
+  axis.ticks.x = element_blank(),
+  axis.text.y = element_text(size = 10),
+  axis.title.y = element_text(size = 10),
+  strip.text.y = element_text(size = 10),
+  strip.text.x = element_text(size = 10)) #+
+  #guides(fill = guide_legend(reverse = TRUE))
+print(stacked_barplot)
